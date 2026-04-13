@@ -1,59 +1,67 @@
-import { useCallback } from "react"
+import React, { useCallback } from "react";
 import {
-  addEdge,
-  Background,
-  Controls,
-  MiniMap,
   ReactFlow,
+  addEdge,
+  MiniMap,
+  Controls,
+  Background,
+  useNodesState,
   useEdgesState,
-  useNodesState
-} from "@xyflow/react"
-import "@xyflow/react/dist/style.css"
-import { initialEdges, initialNodes } from "./initial-elements"
-import AnnotationNode from "./nodes/annotation-node"
-import ToolbarNode from "./nodes/toolbar-node"
-import ResizerNode from "./nodes/resizer-node"
-import CircleNode from "./nodes/circle-node"
-import TextInputNode from "./nodes/text-input-node"
-import ButtonEdge from "./edges/button-edge"
+} from "@xyflow/react";
+
+import "@xyflow/react/dist/style.css";
+
+import {
+  nodes as initialNodes,
+  edges as initialEdges,
+} from "./initial-elements";
+
+import AnnotationNode from "./nodes/AnnotationNode";
+import ToolbarNode from "./nodes/ToolbarNode";
+import ResizerNode from "./nodes/ResizerNode";
+import CircleNode from "./nodes/CircleNode";
+import TextInputNode from "./nodes/TextInputNode";
+import ButtonEdge from "./edges/ButtonEdge";
 
 const nodeTypes = {
   annotation: AnnotationNode,
   tools: ToolbarNode,
   resizer: ResizerNode,
   circle: CircleNode,
-  textinput: TextInputNode
-}
+  textinput: TextInputNode,
+};
 
 const edgeTypes = {
-  button: ButtonEdge
-}
+  button: ButtonEdge,
+};
 
-export default function Graph() {
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes)
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges)
+const nodeClassName = (node) => node.type;
 
-  const onConnect = useCallback((params) => setEdges((eds) => addEdge(params, eds)), [setEdges])
-
-  const nodeClassName = useCallback((node) => node.type || "", [])
+const OverviewFlow = () => {
+  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+  const onConnect = useCallback(
+    (params) => setEdges((eds) => addEdge(params, eds)),
+    [],
+  );
 
   return (
-    <div className="h-full w-full">
-      <ReactFlow
-        fitView
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        attributionPosition="top-right"
-      >
-        <MiniMap zoomable pannable nodeClassName={nodeClassName} />
-        <Controls />
-        <Background />
-      </ReactFlow>
-    </div>
-  )
-}
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      onConnect={onConnect}
+      fitView
+      attributionPosition="top-right"
+      nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+    >
+      <MiniMap zoomable pannable nodeClassName={nodeClassName} />
+      <Controls />
+      <Background />
+    </ReactFlow>
+  );
+};
+
+export default OverviewFlow;

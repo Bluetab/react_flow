@@ -205,33 +205,38 @@ if Code.ensure_loaded?(Igniter) do
       |> create_from_template("assets/vite.config.js", "vite.config.js")
       |> create_from_template("assets/js/server.js", "js.server.js")
       |> create_from_template(
-        "assets/react-components/nodes/annotation-node.jsx",
-        "react_components.nodes.annotation-node.jsx"
+        "assets/react-components/nodes/AnnotationNode.jsx",
+        "react_components.nodes.AnnotationNode.jsx"
       )
       |> create_from_template(
-        "assets/react-components/nodes/toolbar-node.jsx",
-        "react_components.nodes.toolbar-node.jsx"
+        "assets/react-components/nodes/ToolbarNode.jsx",
+        "react_components.nodes.ToolbarNode.jsx"
       )
       |> create_from_template(
-        "assets/react-components/nodes/resizer-node.jsx",
-        "react_components.nodes.resizer-node.jsx"
+        "assets/react-components/nodes/ResizerNode.jsx",
+        "react_components.nodes.ResizerNode.jsx"
       )
       |> create_from_template(
-        "assets/react-components/nodes/circle-node.jsx",
-        "react_components.nodes.circle-node.jsx"
+        "assets/react-components/nodes/CircleNode.jsx",
+        "react_components.nodes.CircleNode.jsx"
       )
       |> create_from_template(
-        "assets/react-components/nodes/text-input-node.jsx",
-        "react_components.nodes.text-input-node.jsx"
+        "assets/react-components/nodes/TextInputNode.jsx",
+        "react_components.nodes.TextInputNode.jsx"
       )
       |> create_from_template(
-        "assets/react-components/edges/button-edge.jsx",
-        "react_components.edges.button-edge.jsx"
+        "assets/react-components/edges/ButtonEdge.jsx",
+        "react_components.edges.ButtonEdge.jsx"
       )
-      |> create_from_template("assets/react-components/graph.jsx", "react_components.graph.jsx")
+      |> create_from_template("assets/react-components/Graph.jsx", "react_components.Graph.jsx")
       |> create_from_template(
         "assets/react-components/initial-elements.jsx",
         "react_components.initial-elements.jsx"
+      )
+      |> create_from_template("assets/react-components/index.css", "react_components.index.css")
+      |> create_from_template(
+        "assets/react-components/xy-theme.css",
+        "react_components.xy-theme.css"
       )
       |> create_from_template("assets/react-components/index.js", "react_components.index.js")
       |> create_from_template("assets/package.json", "package.json")
@@ -239,7 +244,12 @@ if Code.ensure_loaded?(Igniter) do
 
     defp create_from_template(igniter, target_path, template_name) do
       content = template!(template_name)
-      Igniter.create_new_file(igniter, target_path, content, on_exists: :skip)
+
+      Igniter.create_new_file(igniter, target_path, content,
+        on_exists: :overwrite,
+        source_handler: Rewrite.Source,
+        format?: false
+      )
     end
 
     defp ensure_package_json(igniter) do
@@ -619,13 +629,29 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp template!(name) do
-      path =
-        Application.app_dir(
-          :react_flow,
-          Path.join(["priv", "templates", "react_flow_installer", name])
-        )
+      rel_path = Path.join(["priv", "templates", "react_flow_installer", name])
 
-      File.read!(path)
+      deps_path =
+        case Mix.Project.deps_paths()[:react_flow] do
+          nil -> nil
+          dep_root -> Path.join(dep_root, rel_path)
+        end
+
+      app_dir_path = Application.app_dir(:react_flow, rel_path)
+      source_path = Path.expand(Path.join(["..", "..", "..", rel_path]), __DIR__)
+
+      [deps_path, app_dir_path, source_path]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.find_value(fn path ->
+        if File.exists?(path), do: File.read!(path), else: nil
+      end)
+      |> case do
+        nil ->
+          raise File.Error, reason: :enoent, action: "read file", path: app_dir_path
+
+        content ->
+          content
+      end
     end
   end
 end
