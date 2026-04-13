@@ -204,13 +204,36 @@ if Code.ensure_loaded?(Igniter) do
       igniter
       |> create_from_template("assets/vite.config.js", "vite.config.js")
       |> create_from_template("assets/js/server.js", "js.server.js")
+      |> create_from_template(
+        "assets/react-components/nodes/annotation-node.jsx",
+        "react_components.nodes.annotation-node.jsx"
+      )
+      |> create_from_template(
+        "assets/react-components/nodes/toolbar-node.jsx",
+        "react_components.nodes.toolbar-node.jsx"
+      )
+      |> create_from_template(
+        "assets/react-components/nodes/resizer-node.jsx",
+        "react_components.nodes.resizer-node.jsx"
+      )
+      |> create_from_template(
+        "assets/react-components/nodes/circle-node.jsx",
+        "react_components.nodes.circle-node.jsx"
+      )
+      |> create_from_template(
+        "assets/react-components/nodes/text-input-node.jsx",
+        "react_components.nodes.text-input-node.jsx"
+      )
+      |> create_from_template(
+        "assets/react-components/edges/button-edge.jsx",
+        "react_components.edges.button-edge.jsx"
+      )
       |> create_from_template("assets/react-components/graph.jsx", "react_components.graph.jsx")
       |> create_from_template(
         "assets/react-components/initial-elements.jsx",
         "react_components.initial-elements.jsx"
       )
       |> create_from_template("assets/react-components/index.js", "react_components.index.js")
-      |> create_from_template("assets/js/app.js", "js.app.js")
       |> create_from_template("assets/package.json", "package.json")
     end
 
@@ -342,14 +365,11 @@ if Code.ensure_loaded?(Igniter) do
 
         content =
           content
-          |> ensure_import(
-            ~s(import topbar from "topbar"),
-            ~s(import topbar from "../vendor/topbar")
-          )
+          |> remove_colocated_hooks()
+          |> normalize_topbar_import()
           |> ensure_import(~s(import { getHooks } from "live_react"), nil)
           |> ensure_import(~s(import components from "../react-components"), nil)
           |> ensure_hooks_merge()
-          |> ensure_hook_assignment()
 
         Rewrite.Source.update(source, :content, content)
       end)
@@ -440,6 +460,23 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
+    defp remove_colocated_hooks(content) do
+      content
+      |> then(&Regex.replace(~r/^.*phoenix-colocated.*\n/m, &1, ""))
+      |> then(&Regex.replace(~r/^\s*\/\/\s*\.\.\.colocatedHooks,?\s*\n/m, &1, ""))
+      |> then(&Regex.replace(~r/^\s*\.\.\.colocatedHooks,?\s*\n/m, &1, ""))
+      |> then(&Regex.replace(~r/\.\.\.colocatedHooks,?\s*/m, &1, ""))
+    end
+
+    defp normalize_topbar_import(content) do
+      String.replace(
+        content,
+        ~s(import topbar from "../vendor/topbar"),
+        ~s(import topbar from "topbar"),
+        global: false
+      )
+    end
+
     defp ensure_import(content, expected, nil) do
       if String.contains?(content, expected) do
         content
@@ -448,22 +485,10 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
-    defp ensure_import(content, expected, old) do
-      cond do
-        String.contains?(content, expected) ->
-          content
-
-        old && String.contains?(content, old) ->
-          String.replace(content, old, expected, global: false)
-
-        true ->
-          expected <> "\n" <> content
-      end
-    end
-
     defp ensure_hooks_merge(content) do
       cond do
-        String.contains?(content, "...getHooks(components)") ->
+        String.contains?(content, "...getHooks(components)") or
+            String.contains?(content, "...getHooks(components),") ->
           content
 
         Regex.match?(~r/let Hooks = \{\}/, content) ->
@@ -471,25 +496,44 @@ if Code.ensure_loaded?(Igniter) do
             content,
             "let Hooks = {}",
             """
-            const hooks = {
+            let Hooks = {
               ...getHooks(components)
             }
             """,
             global: false
           )
 
-        true ->
-          content
-      end
-    end
+        Regex.match?(~r/let Hooks = \{\s*([^}]*)\}/s, content) ->
+          Regex.replace(
+            ~r/let Hooks = \{\s*([^}]*)\}/s,
+            content,
+            fn _all, inside ->
+              trimmed = String.trim(inside)
 
-    defp ensure_hook_assignment(content) do
-      cond do
-        String.contains?(content, "hooks: hooks") ->
-          content
+              if trimmed == "" do
+                "let Hooks = {\n  ...getHooks(components)\n}"
+              else
+                "let Hooks = {\n  #{trimmed},\n  ...getHooks(components)\n}"
+              end
+            end,
+            global: false
+          )
 
-        String.contains?(content, "hooks: Hooks") ->
-          String.replace(content, "hooks: Hooks", "hooks: hooks", global: false)
+        Regex.match?(~r/hooks:\s*\{[^}]*\}/s, content) ->
+          Regex.replace(
+            ~r/hooks:\s*\{([^}]*)\}/s,
+            content,
+            fn _all, inside ->
+              trimmed = String.trim(inside)
+
+              if trimmed == "" do
+                "hooks: { ...getHooks(components) }"
+              else
+                "hooks: { #{trimmed}, ...getHooks(components) }"
+              end
+            end,
+            global: false
+          )
 
         true ->
           content
